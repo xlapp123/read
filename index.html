@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="CardReader"/>
+<meta name="theme-color" content="#0d0d0f"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icons/icon-192.png"/>
+<title>Tavern Card Reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --bg2: #13131a;
+    --bg3: #1a1a24;
+    --border: rgba(201,169,110,0.2);
+    --border-bright: rgba(201,169,110,0.5);
+    --gold: #c9a96e;
+    --gold2: #e8cfa0;
+    --gold-dim: rgba(201,169,110,0.12);
+    --text: #e8e0d0;
+    --text-dim: #8a8070;
+    --red: #c05050;
+    --green: #5a9a6a;
+    --radius: 12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { height: 100%; }
+
+  body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* Background pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(201,169,110,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(100,80,160,0.05) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 16px;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 32px);
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 48px 0 32px;
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    display: block;
+    width: 120px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 20px auto 0;
+  }
+
+  .header-ornament {
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    opacity: 0.7;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(24px, 6vw, 38px);
+    font-weight: 700;
+    color: var(--gold2);
+    letter-spacing: 2px;
+    line-height: 1.2;
+    text-shadow: 0 0 40px rgba(201,169,110,0.3);
+  }
+
+  h1 span {
+    display: block;
+    font-size: 0.55em;
+    font-weight: 400;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-top: 6px;
+  }
+
+  /* Drop zone */
+  #drop-zone {
+    border: 1px dashed var(--border-bright);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--gold-dim);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  #drop-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(201,169,110,0.05) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  #drop-zone.drag-over, #drop-zone:hover {
+    border-color: var(--gold);
+    background: rgba(201,169,110,0.08);
+  }
+
+  #drop-zone.drag-over::before, #drop-zone:hover::before { opacity: 1; }
+
+  .drop-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+    filter: drop-shadow(0 0 12px rgba(201,169,110,0.4));
+  }
+
+  .drop-title {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    color: var(--gold);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .drop-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  #file-input { display: none; }
+
+  /* Cards list */
+  #cards-container { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Card item */
+  .card-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .card-item:hover { border-color: var(--border-bright); }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .card-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg3);
+  }
+
+  .card-avatar-placeholder {
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+
+  .card-meta { flex: 1; min-width: 0; }
+
+  .card-name {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gold2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-creator {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .card-tags {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: var(--gold-dim);
+    color: var(--gold);
+    border: 1px solid rgba(201,169,110,0.2);
+    letter-spacing: 0.5px;
+  }
+
+  .card-toggle {
+    font-size: 10px;
+    color: var(--text-dim);
+    transition: transform 0.3s;
+    flex-shrink: 0;
+    padding: 4px;
+  }
+
+  .card-toggle.open { transform: rotate(180deg); }
+
+  /* Card body */
+  .card-body {
+    display: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .card-body.open { display: block; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab-btn {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .tab-btn:hover { color: var(--gold); }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .tab-panel { display: none; padding: 16px; }
+  .tab-panel.active { display: block; }
+
+  /* Field groups */
+  .field-group { margin-bottom: 16px; }
+
+  .field-label {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    opacity: 0.7;
+    margin-bottom: 6px;
+  }
+
+  .field-value {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .field-value.empty { color: var(--text-dim); font-style: italic; }
+
+  /* JSON viewer */
+  .json-viewer {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #a0c0a0;
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 12px;
+    overflow-x: auto;
+    white-space: pre;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: 'Cinzel', serif;
+    font-size: 22px;
+    color: var(--gold);
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  /* Delete button */
+  .btn-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(192, 80, 80, 0.1);
+    border: 1px solid rgba(192,80,80,0.3);
+    color: var(--red);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-delete:hover {
+    background: rgba(192,80,80,0.2);
+    border-color: var(--red);
+  }
+
+  /* Export button */
+  .btn-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    margin-right: 8px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--gold-dim);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-export:hover {
+    background: rgba(201,169,110,0.15);
+    border-color: var(--gold);
+  }
+
+  /* Messages */
+  .msg {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .msg.show { display: block; }
+  .msg.error { background: rgba(192,80,80,0.1); border: 1px solid rgba(192,80,80,0.3); color: #e08080; }
+  .msg.success { background: rgba(90,154,106,0.1); border: 1px solid rgba(90,154,106,0.3); color: #80c090; }
+
+  /* Empty state */
+  #empty-state {
+    text-align: center;
+    padding: 40px 0;
+    color: var(--text-dim);
+    font-size: 14px;
+    display: none;
+  }
+
+  /* Search */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 16px;
+  }
+
+  #search {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px 10px 40px;
+    color: var(--text);
+    font-family: 'Crimson Pro', serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  #search:focus { border-color: var(--border-bright); }
+  #search::placeholder { color: var(--text-dim); }
+
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--bg3);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 13px;
+    z-index: 999;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+  }
+
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-item { animation: fadeIn 0.3s ease both; }
+
+  /* Memory section */
+  .memory-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .btn-add-mem {
+    padding: 6px 12px;
+    background: var(--gold-dim);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--gold);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-add-mem:hover { border-color: var(--gold); }
+
+  .memory-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .memory-entry {
+    background: var(--bg3);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    position: relative;
+  }
+
+  .memory-entry textarea {
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: 'Crimson Pro', serif;
+    font-size: 14px;
+    line-height: 1.6;
+    resize: none;
+    outline: none;
+    min-height: 60px;
+  }
+
+  .memory-entry-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+
+  .memory-time { font-size: 11px; color: var(--text-dim); }
+
+  .btn-del-mem {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+
+  .btn-del-mem:hover { color: var(--red); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="header-ornament">✦ SillyTavern ✦</div>
+    <h1>Tavern Card Reader<span>角色卡信息读取器</span></h1>
+  </header>
+
+  <div id="msg" class="msg"></div>
+
+  <!-- Drop zone -->
+  <div id="drop-zone" role="button" tabindex="0" aria-label="上传PNG角色卡">
+    <span class="drop-icon">🃏</span>
+    <div class="drop-title">拖入 PNG 角色卡 / 点击选择</div>
+    <div class="drop-sub">支持 SillyTavern V1 / V2 / V3 格式 · 无限制存储</div>
+    <input type="file" id="file-input" accept="image/png" multiple/>
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap" id="search-wrap" style="display:none">
+    <span class="search-icon">🔍</span>
+    <input type="search" id="search" placeholder="搜索角色名、标签、描述…" autocomplete="off"/>
+  </div>
+
+  <!-- Cards -->
+  <div id="cards-container"></div>
+  <div id="empty-state">没有找到匹配的角色卡</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── PNG tEXt chunk parser ────────────────────────────────────────────────────
+function parsePNG(buffer) {
+  const view = new DataView(buffer);
+  // Check PNG signature
+  const sig = [137,80,78,71,13,10,26,10];
+  for (let i = 0; i < 8; i++) {
+    if (view.getUint8(i) !== sig[i]) throw new Error('Not a valid PNG file');
+  }
+
+  const chunks = {};
+  let offset = 8;
+  while (offset < buffer.byteLength) {
+    const length = view.getUint32(offset); offset += 4;
+    const typeBytes = new Uint8Array(buffer, offset, 4); offset += 4;
+    const type = String.fromCharCode(...typeBytes);
+    const data = new Uint8Array(buffer, offset, length); offset += length;
+    offset += 4; // CRC
+
+    if (type === 'tEXt') {
+      // keyword\0text
+      const nullIdx = data.indexOf(0);
+      const keyword = new TextDecoder().decode(data.slice(0, nullIdx));
+      const value = new TextDecoder().decode(data.slice(nullIdx + 1));
+      chunks[keyword] = value;
+    } else if (type === 'iTXt') {
+      // keyword\0compression_flag\0compression_method\0language\0translated_keyword\0text
+      const nullIdx = data.indexOf(0);
+      const keyword = new TextDecoder().decode(data.slice(0, nullIdx));
+      // Skip flags (2 bytes) and null after nullIdx+1
+      let pos = nullIdx + 3;
+      // skip language tag (to next null)
+      while (pos < data.length && data[pos] !== 0) pos++;
+      pos++; // skip null
+      // skip translated keyword (to next null)
+      while (pos < data.length && data[pos] !== 0) pos++;
+      pos++; // skip null
+      const value = new TextDecoder().decode(data.slice(pos));
+      chunks[keyword] = value;
+    }
+
+    if (type === 'IEND') break;
+  }
+  return chunks;
+}
+
+function decodeCardData(chunks) {
+  // SillyTavern stores data in 'chara' key as base64-encoded JSON
+  const raw = chunks['chara'] || chunks['ccv3'] || chunks['char_data'];
+  if (!raw) return null;
+
+  try {
+    const json = atob(raw);
+    return JSON.parse(json);
+  } catch {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+}
+
+// ─── Storage (IndexedDB for unlimited storage) ────────────────────────────────
+const DB_NAME = 'TavernCards';
+const DB_VERSION = 1;
+let db;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('cards')) {
+        d.createObjectStore('cards', { keyPath: 'id' });
+      }
+      if (!d.objectStoreNames.contains('memories')) {
+        const ms = d.createObjectStore('memories', { keyPath: 'id', autoIncrement: true });
+        ms.createIndex('cardId', 'cardId');
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbTx(store, mode, fn) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const s = tx.objectStore(store);
+    const req = fn(s);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveCard(card) {
+  return dbTx('cards', 'readwrite', s => s.put(card));
+}
+
+async function getAllCards() {
+  return dbTx('cards', 'readonly', s => s.getAll());
+}
+
+async function deleteCard(id) {
+  return dbTx('cards', 'readwrite', s => s.delete(id));
+}
+
+async function getMemories(cardId) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('memories', 'readonly');
+    const idx = tx.objectStore('memories').index('cardId');
+    const req = idx.getAll(cardId);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveMemory(mem) {
+  return dbTx('memories', 'readwrite', s => s.put(mem));
+}
+
+async function deleteMemory(id) {
+  return dbTx('memories', 'readwrite', s => s.delete(id));
+}
+
+// ─── UI Helpers ───────────────────────────────────────────────────────────────
+function showMsg(text, type = 'error') {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.className = `msg show ${type}`;
+  setTimeout(() => el.className = 'msg', 3000);
+}
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function val(v) {
+  if (!v || (typeof v === 'string' && !v.trim())) return '<span class="empty">（空）</span>';
+  if (Array.isArray(v)) return v.join(', ') || '<span class="empty">（空）</span>';
+  return String(v);
+}
+
+function countTokens(text) {
+  if (!text) return 0;
+  return Math.ceil(text.split(/\s+/).length * 1.3);
+}
+
+// ─── Render a card ────────────────────────────────────────────────────────────
+async function renderCard(cardData, allCards) {
+  const { id, name, imageDataUrl, data: cd, rawJson } = cardData;
+  const item = document.createElement('div');
+  item.className = 'card-item';
+  item.dataset.id = id;
+
+  const spec = cd.spec || 'unknown';
+  const isV2 = spec === 'chara_card_v2' || spec === 'chara_card_v3';
+  const d = isV2 ? (cd.data || cd) : cd;
+
+  const charName = d.name || cd.name || 'Unknown';
+  const creator = d.creator || d.character_creator || '';
+  const tags = (d.tags || []).slice(0, 4);
+
+  const memories = await getMemories(id);
+
+  item.innerHTML = `
+    <div class="card-header" data-id="${id}">
+      ${imageDataUrl
+        ? `<img class="card-avatar" src="${imageDataUrl}" alt="${charName}" loading="lazy"/>`
+        : `<div class="card-avatar-placeholder">🧙</div>`}
+      <div class="card-meta">
+        <div class="card-name">${charName}</div>
+        ${creator ? `<div class="card-creator">by ${creator}</div>` : ''}
+        <div class="card-tags">
+          <span class="tag">${spec.replace('chara_card_', 'V')}</span>
+          ${tags.map(t => `<span class="tag">${t}</span>`).join('')}
+        </div>
+      </div>
+      <span class="card-toggle">▼</span>
+    </div>
+    <div class="card-body">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="basic">基本信息</button>
+        <button class="tab-btn" data-tab="prompt">提示词</button>
+        <button class="tab-btn" data-tab="lorebook">世界书</button>
+        <button class="tab-btn" data-tab="memory">记忆 (${memories.length})</button>
+        <button class="tab-btn" data-tab="raw">原始 JSON</button>
+      </div>
+
+      <!-- Basic -->
+      <div class="tab-panel active" data-panel="basic">
+        <div class="stats-grid" style="margin-bottom:16px">
+          <div class="stat-box">
+            <div class="stat-num">${countTokens(d.description || d.personality)}</div>
+            <div class="stat-label">描述 Tokens</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">${(d.alternate_greetings || []).length + 1}</div>
+            <div class="stat-label">开场白数量</div>
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">角色名称</div>
+          <div class="field-value">${val(charName)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">描述 / Description</div>
+          <div class="field-value">${val(d.description)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">性格 / Personality</div>
+          <div class="field-value">${val(d.personality)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">场景 / Scenario</div>
+          <div class="field-value">${val(d.scenario)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">开场白 / First Message</div>
+          <div class="field-value">${val(d.first_mes)}</div>
+        </div>
+        ${(d.alternate_greetings || []).length > 0 ? `
+        <div class="field-group">
+          <div class="field-label">备用开场白 (${(d.alternate_greetings || []).length})</div>
+          ${(d.alternate_greetings || []).map((g, i) => `
+            <div style="margin-bottom:8px;padding:10px;background:var(--bg3);border-radius:8px;font-size:13px">
+              <span style="color:var(--gold);font-size:11px">#${i+2}</span><br/>
+              <span class="field-value">${val(g)}</span>
+            </div>`).join('')}
+        </div>` : ''}
+        <div class="field-group">
+          <div class="field-label">创作者备注</div>
+          <div class="field-value">${val(d.creator_notes || d.creatorcomment)}</div>
+        </div>
+        ${creator ? `<div class="field-group"><div class="field-label">创作者</div><div class="field-value">${val(creator)}</div></div>` : ''}
+        ${d.character_version ? `<div class="field-group"><div class="field-label">版本</div><div class="field-value">${val(d.character_version)}</div></div>` : ''}
+        <button class="btn-export" data-action="export" data-id="${id}">📄 导出 JSON</button>
+        <button class="btn-delete" data-action="delete" data-id="${id}">🗑 删除角色卡</button>
+      </div>
+
+      <!-- Prompt -->
+      <div class="tab-panel" data-panel="prompt">
+        <div class="field-group">
+          <div class="field-label">系统提示词 / System Prompt</div>
+          <div class="field-value">${val(d.system_prompt)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">提示词后缀 / Post History</div>
+          <div class="field-value">${val(d.post_history_instructions)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">示例对话 / Mes Example</div>
+          <div class="field-value">${val(d.mes_example)}</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">对话示例 / Example Messages</div>
+          <div class="field-value">${val(d.example_dialogue)}</div>
+        </div>
+        ${(d.extensions && d.extensions.depth_prompt) ? `
+        <div class="field-group">
+          <div class="field-label">深度提示词 / Depth Prompt</div>
+          <div class="field-value">${val(d.extensions.depth_prompt.prompt)}</div>
+        </div>` : ''}
+      </div>
+
+      <!-- Lorebook -->
+      <div class="tab-panel" data-panel="lorebook">
+        ${renderLorebook(d.character_book || d.world_book)}
+      </div>
+
+      <!-- Memory -->
+      <div class="tab-panel" data-panel="memory" data-card-id="${id}">
+        <div class="memory-header">
+          <div class="field-label" style="margin:0">无限制记忆存储</div>
+          <button class="btn-add-mem" data-action="add-mem" data-id="${id}">+ 添加记忆</button>
+        </div>
+        <div class="memory-list" id="mlist-${id}">
+          ${memories.map(m => renderMemoryEntry(m)).join('')}
+        </div>
+      </div>
+
+      <!-- Raw JSON -->
+      <div class="tab-panel" data-panel="raw">
+        <div class="json-viewer">${escapeHtml(JSON.stringify(rawJson, null, 2))}</div>
+      </div>
+    </div>
+  `;
+
+  return item;
+}
+
+function renderLorebook(book) {
+  if (!book) return '<div class="field-value empty">（无世界书/Lorebook）</div>';
+  const entries = book.entries || [];
+  if (!entries.length) return '<div class="field-value empty">（世界书为空）</div>';
+
+  return entries.map((e, i) => `
+    <div style="margin-bottom:12px;padding:12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-family:'Cinzel',serif;font-size:12px;color:var(--gold)">${e.comment || e.name || `条目 ${i+1}`}</span>
+        <span class="tag">${e.enabled === false ? '禁用' : '启用'}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">关键词: ${(e.key || e.keys || []).join(', ') || '—'}</div>
+      <div class="field-value" style="font-size:13px">${val(e.content)}</div>
+    </div>
+  `).join('');
+}
+
+function renderMemoryEntry(m) {
+  return `
+    <div class="memory-entry" id="mem-${m.id}">
+      <textarea rows="3" data-mem-id="${m.id}" placeholder="记忆内容…">${escapeHtml(m.content || '')}</textarea>
+      <div class="memory-entry-footer">
+        <span class="memory-time">${new Date(m.createdAt).toLocaleString('zh-CN')}</span>
+        <button class="btn-del-mem" data-action="del-mem" data-mem-id="${m.id}">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── App State ─────────────────────────────────────────────────────────────────
+let allCards = [];
+
+async function loadAllCards() {
+  allCards = await getAllCards();
+  renderAllCards(allCards);
+  document.getElementById('search-wrap').style.display = allCards.length ? '' : 'none';
+}
+
+async function renderAllCards(cards) {
+  const container = document.getElementById('cards-container');
+  const empty = document.getElementById('empty-state');
+  container.innerHTML = '';
+
+  if (!cards.length) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  for (const card of cards) {
+    const el = await renderCard(card, cards);
+    container.appendChild(el);
+  }
+}
+
+// ─── PNG processing ────────────────────────────────────────────────────────────
+async function processFile(file) {
+  if (file.type !== 'image/png') {
+    showMsg(`${file.name} 不是 PNG 文件`);
+    return;
+  }
+
+  const buffer = await file.arrayBuffer();
+  let chunks;
+  try {
+    chunks = parsePNG(buffer);
+  } catch (e) {
+    showMsg(`${file.name} 解析失败: ${e.message}`);
+    return;
+  }
+
+  const cardData = decodeCardData(chunks);
+  if (!cardData) {
+    showMsg(`${file.name} 没有找到角色卡数据（不是SillyTavern角色卡）`);
+    return;
+  }
+
+  // Generate image data URL
+  const blob = new Blob([buffer], { type: 'image/png' });
+  const imageDataUrl = await new Promise(res => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.readAsDataURL(blob);
+  });
+
+  const d = cardData.data || cardData;
+  const id = `${d.name || 'card'}_${Date.now()}`;
+
+  const record = {
+    id,
+    name: d.name || cardData.name || 'Unknown',
+    imageDataUrl,
+    data: cardData,
+    rawJson: cardData,
+    importedAt: Date.now()
+  };
+
+  await saveCard(record);
+  toast(`✓ 已导入: ${record.name}`);
+  await loadAllCards();
+}
+
+// ─── Event Delegation ──────────────────────────────────────────────────────────
+document.getElementById('cards-container').addEventListener('click', async e => {
+  // Toggle card open/close
+  const header = e.target.closest('.card-header');
+  if (header) {
+    const body = header.nextElementSibling;
+    const toggle = header.querySelector('.card-toggle');
+    body.classList.toggle('open');
+    toggle.classList.toggle('open');
+    return;
+  }
+
+  // Tab switching
+  const tabBtn = e.target.closest('.tab-btn');
+  if (tabBtn) {
+    const tabs = tabBtn.closest('.tabs');
+    const body = tabs.closest('.card-body');
+    tabs.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    body.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tabBtn.classList.add('active');
+    const panelName = tabBtn.dataset.tab;
+    body.querySelector(`[data-panel="${panelName}"]`).classList.add('active');
+    return;
+  }
+
+  // Delete card
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+
+  const action = btn.dataset.action;
+  const id = btn.dataset.id;
+
+  if (action === 'delete') {
+    if (!confirm('确认删除此角色卡？')) return;
+    await deleteCard(id);
+    toast('已删除');
+    await loadAllCards();
+  }
+
+  if (action === 'export') {
+    const card = allCards.find(c => c.id === id);
+    if (!card) return;
+    const blob = new Blob([JSON.stringify(card.rawJson, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${card.name}.json`; a.click();
+    URL.revokeObjectURL(url);
+    toast('已导出 JSON');
+  }
+
+  if (action === 'add-mem') {
+    const newMem = { cardId: id, content: '', createdAt: Date.now() };
+    const saved = await new Promise((res, rej) => {
+      const tx = db.transaction('memories', 'readwrite');
+      const req = tx.objectStore('memories').add(newMem);
+      req.onsuccess = () => { newMem.id = req.result; res(newMem); };
+      req.onerror = () => rej(req.error);
+    });
+    const list = document.getElementById(`mlist-${id}`);
+    list.insertAdjacentHTML('beforeend', renderMemoryEntry(saved));
+    // Update memory tab label
+    const cnt = list.querySelectorAll('.memory-entry').length;
+    const tab = list.closest('.card-body').querySelector('[data-tab="memory"]');
+    tab.textContent = `记忆 (${cnt})`;
+  }
+
+  if (action === 'del-mem') {
+    const memId = parseInt(btn.dataset.memId);
+    await deleteMemory(memId);
+    document.getElementById(`mem-${memId}`)?.remove();
+    toast('已删除记忆');
+  }
+});
+
+// Auto-save memory textarea on input
+document.getElementById('cards-container').addEventListener('input', async e => {
+  const ta = e.target.closest('textarea[data-mem-id]');
+  if (!ta) return;
+  const memId = parseInt(ta.dataset.memId);
+  clearTimeout(ta._saveTimer);
+  ta._saveTimer = setTimeout(async () => {
+    const tx = db.transaction('memories', 'readwrite');
+    const store = tx.objectStore('memories');
+    const req = store.get(memId);
+    req.onsuccess = () => {
+      const rec = req.result;
+      if (rec) { rec.content = ta.value; store.put(rec); }
+    };
+  }, 600);
+});
+
+// ─── Drop zone ─────────────────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  [...e.dataTransfer.files].forEach(processFile);
+});
+
+fileInput.addEventListener('change', () => {
+  [...fileInput.files].forEach(processFile);
+  fileInput.value = '';
+});
+
+// ─── Search ────────────────────────────────────────────────────────────────────
+document.getElementById('search').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) { renderAllCards(allCards); return; }
+  const filtered = allCards.filter(c => {
+    const d = c.data?.data || c.data || {};
+    const searchable = [
+      c.name, d.description, d.personality, d.scenario,
+      ...(d.tags || [])
+    ].join(' ').toLowerCase();
+    return searchable.includes(q);
+  });
+  renderAllCards(filtered);
+});
+
+// ─── PWA Service Worker ────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ─── Init ──────────────────────────────────────────────────────────────────────
+openDB().then(loadAllCards).catch(e => showMsg('数据库初始化失败: ' + e));
+</script>
+</body>
+</html>
